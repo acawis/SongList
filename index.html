@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>点歌单</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6e8efb, #a777e3);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+            transition: background 0.5s ease;
+        }
+        
+        body.transparent-page {
+            background: transparent;
+        }
+        
+        /* 背景图片和视频样式 - 仅应用于歌单显示区域 */
+        .container-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -1;
+            display: none;
+            border-radius: 20px;
+        }
+        
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+        
+        .controls-container {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .controls-container:hover {
+            opacity: 1;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            color: white;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+        
+        .control-group label {
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .container {
+            width: 400px;
+            height: 600px;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            resize: both;
+            min-width: 200px;
+            min-height: 200px;
+            transition: all 0.3s ease;
+        }
+        
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 20px;
+            height: 20px;
+            cursor: nwse-resize;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .container:hover .resize-handle {
+            opacity: 1;
+        }
+        
+        .resize-handle::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            width: 10px;
+            height: 10px;
+            border-right: 2px solid rgba(255, 255, 255, 0.7);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.7);
+        }
+        
+        .header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: background 0.3s;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .header.hidden {
+            display: none;
+        }
+        
+        .header:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        
+        .header h1 {
+            color: white;
+            font-size: 24px;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        
+        .header input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 24px;
+            text-align: center;
+            width: 100%;
+            outline: none;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            font-weight: bold;
+        }
+        
+        .song-list-container {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .song-list {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: absolute;
+            width: 100%;
+            bottom: 0;
+        }
+        
+        .song-item {
+            padding: 10px 15px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            max-width: 100%;
+            word-break: break-word;
+            display: inline-block;
+            white-space: nowrap;
+            position: relative;
+            transition: transform 0.3s ease;
+            cursor: grab;
+            user-select: none;
+            margin-bottom: 5px;
+        }
+        
+        .song-item:active {
+            cursor: grabbing;
+            z-index: 100;
+            transform: scale(1.05) rotate(2deg);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .song-item:hover {
+            transform: scale(1.05);
+        }
+        
+        .song-item.dragging {
+            opacity: 0.8;
+        }
+        
+        .song-item.force-wrap {
+            white-space: normal;
+        }
+        
+        .delete-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.3);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+        
+        .song-item:hover .delete-btn {
+            opacity: 1;
+        }
+        
+        .resize-handle-song {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 12px;
+            height: 12px;
+            cursor: nwse-resize;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+        
+        .song-item:hover .resize-handle-song {
+            opacity: 1;
+        }
+        
+        .resize-handle-song::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 8px;
+            height: 8px;
+            border-right: 2px solid rgba(255, 255, 255, 0.7);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.7);
+        }
+        
+        .transparent-bg .song-item {
+            background: rgba(255, 255, 255, 0.2) !important;
+            backdrop-filter: blur(5px);
+        }
+        
+        .glow-text {
+            text-shadow: 0 0 5px currentColor;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.3);
+            color: white;
+            font-size: 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(1.05);
+        }
+        
+        .btn-large {
+            width: 50px;
+            height: 50px;
+            font-size: 20px;
+        }
+        
+        .speed-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+        }
+        
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .transparent-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: white;
+        }
+        
+        .font-select {
+            padding: 5px 10px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            outline: none;
+            width: 100%;
+        }
+        
+        .font-select option {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+        }
+        
+        .font-size-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+        }
+        
+        .font-size-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .direction-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        
+        .direction-option {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+        
+        .direction-option input {
+            margin: 0;
+        }
+        
+        .direction-option label {
+            font-size: 12px;
+            margin: 0;
+        }
+        
+        .color-picker {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .color-option {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        
+        .color-option.active {
+            border-color: white;
+        }
+        
+        .glow-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+        }
+        
+        .glow-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .modal-content {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            width: 300px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+        
+        .modal h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .modal-btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        
+        .confirm {
+            background: #6e8efb;
+            color: white;
+        }
+        
+        .cancel {
+            background: #f1f1f1;
+            color: #333;
+        }
+        
+        /* 纸条颜色 */
+        .color-1 { background: linear-gradient(135deg, #ff9a9e, #fad0c4); }
+        .color-2 { background: linear-gradient(135deg, #a1c4fd, #c2e9fb); }
+        .color-3 { background: linear-gradient(135deg, #ffecd2, #fcb69f); }
+        .color-4 { background: linear-gradient(135deg, #84fab0, #8fd3f4); }
+        .color-5 { background: linear-gradient(135deg, #d4fc79, #96e6a1); }
+        .color-6 { background: linear-gradient(135deg, #a6c0fe, #f68084); }
+        .color-7 { background: linear-gradient(135deg, #fccb90, #d57eeb); }
+        .color-8 { background: linear-gradient(135deg, #e0c3fc, #8ec5fc); }
+        
+        /* 自定义字体 */
+        @font-face {
+            font-family: 'HarmonyOS Sans';
+            src: local('HarmonyOS Sans'), local('HarmonyOS-Sans'), url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        }
+        
+        .font-harmony {
+            font-family: 'HarmonyOS Sans', 'Noto Sans SC', sans-serif;
+        }
+        
+        .font-song {
+            font-family: '宋体', SimSun, serif;
+        }
+        
+        .font-kai {
+            font-family: '楷体', KaiTi, serif;
+        }
+        
+        .font-hei {
+            font-family: '黑体', SimHei, sans-serif;
+        }
+        
+        .font-yahei {
+            font-family: '微软雅黑', 'Microsoft YaHei', sans-serif;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .rearrange-btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+            width: 100%;
+        }
+        
+        .rearrange-btn:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .control-buttons .btn {
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+        }
+        
+        .opacity-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+        }
+        
+        .opacity-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+        
+        /* 新增样式：控制面板隐藏指示器 */
+        .controls-indicator {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 0 0 5px 5px;
+            z-index: 11;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .controls-indicator:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* 小确幸图片样式 */
+        .small-blessing {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1000;
+            max-width: 80%;
+            max-height: 80%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            cursor: pointer;
+            z-index: 1001;
+        }
+        
+        /* 技术支持对话框样式 */
+        .support-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .support-content {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            width: 400px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+        
+        .support-content h2 {
+            margin-bottom: 15px;
+            color: #333;
+            text-align: center;
+        }
+        
+        .support-content p {
+            margin-bottom: 15px;
+            color: #333;
+            line-height: 1.5;
+            text-align: center;
+        }
+        
+        .support-image {
+            display: block;
+            margin: 0 auto;
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 10px;
+        }
+        
+        /* 新增按钮样式 */
+        .special-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .special-btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            flex: 1;
+            min-width: 100px;
+        }
+        
+        .special-btn:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="controls-container" id="controlsContainer">
+            <div class="controls-indicator" id="controlsIndicator"></div>
+            
+            <div class="control-group">
+                <label>滚动方向:</label>
+                <div class="direction-options">
+                    <div class="direction-option">
+                        <input type="radio" id="dir-up" name="direction" value="0" checked>
+                        <label for="dir-up">从下向上</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>字体:</label>
+                <select class="font-select" id="fontSelect">
+                    <option value="PingFang SC, Helvetica Neue, Arial, sans-serif">默认字体</option>
+                    <option value="HarmonyOS Sans, Noto Sans SC, sans-serif">鸿蒙字体</option>
+                    <option value="SimSun, serif">宋体</option>
+                    <option value="KaiTi, serif">楷体</option>
+                    <option value="SimHei, sans-serif">黑体</option>
+                    <option value="Microsoft YaHei, sans-serif">微软雅黑</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>字号:</label>
+                <input type="range" min="12" max="24" value="16" class="font-size-slider" id="fontSizeSlider">
+            </div>
+            
+            <div class="control-group">
+                <label>字体颜色:</label>
+                <div class="color-picker" id="textColorPicker">
+                    <div class="color-option active" style="background: #ffffff;" data-color="#ffffff"></div>
+                    <div class="color-option" style="background: #000000;" data-color="#000000"></div>
+                    <div class="color-option" style="background: #8B0000;" data-color="#8B0000"></div>
+                    <div class="color-option" style="background: #4B0082;" data-color="#4B0082"></div>
+                    <div class="color-option" style="background: #ff9a9e;" data-color="#ff9a9e"></div>
+                    <div class="color-option" style="background: #a1c4fd;" data-color="#a1c4fd"></div>
+                    <div class="color-option" style="background: #ffecd2;" data-color="#ffecd2"></div>
+                    <div class="color-option" style="background: #84fab0;" data-color="#84fab0"></div>
+                    <div class="color-option" style="background: #d4fc79;" data-color="#d4fc79"></div>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>字体透明度:</label>
+                <input type="range" min="0" max="100" value="100" class="opacity-slider" id="opacitySlider">
+            </div>
+            
+            <div class="control-group">
+                <label>发光颜色:</label>
+                <div class="color-picker" id="colorPicker">
+                    <div class="color-option active" style="background: #ff9a9e;" data-color="#ff9a9e"></div>
+                    <div class="color-option" style="background: #a1c4fd;" data-color="#a1c4fd"></div>
+                    <div class="color-option" style="background: #ffecd2;" data-color="#ffecd2"></div>
+                    <div class="color-option" style="background: #84fab0;" data-color="#84fab0"></div>
+                    <div class="color-option" style="background: #d4fc79;" data-color="#d4fc79"></div>
+                    <div class="color-option" style="background: #a6c0fe;" data-color="#a6c0fe"></div>
+                    <div class="color-option" style="background: #fccb90;" data-color="#fccb90"></div>
+                    <div class="color-option" style="background: #e0c3fc;" data-color="#e0c3fc"></div>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>发光强度:</label>
+                <input type="range" min="0" max="20" value="5" class="glow-slider" id="glowSlider">
+            </div>
+            
+            <div class="control-group">
+                <label>滚动速度:</label>
+                <input type="range" min="0" max="100" value="50" class="speed-slider" id="speedSlider">
+            </div>
+            
+            <div class="control-group">
+                <label>背景控制:</label>
+                <div class="control-buttons">
+                    <button class="btn" id="uploadImageBtn" title="上传背景图"><i class="fas fa-image"></i></button>
+                    <button class="btn" id="uploadVideoBtn" title="上传背景视频"><i class="fas fa-video"></i></button>
+                    <button class="btn" id="clearBackgroundBtn" title="清除背景"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>歌曲控制:</label>
+                <div class="control-buttons">
+                    <button class="btn" id="uploadPlaylistBtn" title="上传歌单"><i class="fas fa-upload"></i></button>
+                    <button class="btn btn-large" id="addBtn" title="添加歌曲"><i class="fas fa-plus"></i></button>
+                    <button class="btn" id="saveBtn" title="保存歌单"><i class="fas fa-save"></i></button>
+                    <button class="rearrange-btn" id="rearrangeBtn">重整布局</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="transparent-checkbox">
+                    <input type="checkbox" id="transparentBg">
+                    <label for="transparentBg">透明背景</label>
+                </div>
+                <div class="transparent-checkbox">
+                    <input type="checkbox" id="hideHeader">
+                    <label for="hideHeader">隐藏标题</label>
+                </div>
+                <div class="transparent-checkbox">
+                    <input type="checkbox" id="transparentPage">
+                    <label for="transparentPage">网页背景透明</label>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>特殊功能:</label>
+                <div class="special-buttons">
+                    <button class="special-btn" id="smallBlessingBtn">小确幸</button>
+                    <button class="special-btn" id="supportBtn">技术支持</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="container" id="mainContainer">
+            <!-- 歌单显示区域的背景图片和视频 -->
+            <img id="containerBackgroundImage" class="container-bg" alt="背景图片">
+            <video id="containerBackgroundVideo" class="container-bg" autoplay muted loop>
+                <source src="" type="video/mp4">
+                您的浏览器不支持视频标签。
+            </video>
+            
+            <div class="resize-handle" id="resizeHandle"></div>
+            
+            <div class="header" id="header">
+                <h1 id="headerText">点歌单</h1>
+                <input type="text" id="headerInput" class="header-input" value="点歌单" style="display: none;">
+            </div>
+            
+            <div class="song-list-container" id="songListContainer">
+                <div class="song-list" id="songList">
+                    <!-- 歌曲将通过JavaScript动态添加 -->
+                </div>
+            </div>
+            
+            <input type="file" id="playlistFile" class="file-input" accept=".txt">
+            <input type="file" id="imageFile" class="file-input" accept="image/*">
+            <input type="file" id="videoFile" class="file-input" accept="video/*">
+        </div>
+    </div>
+    
+    <!-- 添加歌曲的模态框 -->
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <h2>添加歌曲</h2>
+            <input type="text" class="modal-input" id="songInput" placeholder="请输入歌名">
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" id="cancelAdd">取消</button>
+                <button class="modal-btn confirm" id="confirmAdd">确定</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 保存确认模态框 -->
+    <div class="modal" id="saveModal">
+        <div class="modal-content">
+            <h2>保存歌单</h2>
+            <p>点歌单.txt 已存在，是否覆盖？</p>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" id="cancelSave">取消</button>
+                <button class="modal-btn confirm" id="confirmSave">确定</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 小确幸图片 -->
+    <div id="smallBlessingContainer" style="display: none;">
+        <img src="小确幸.PNG" alt="小确幸" class="small-blessing" id="smallBlessingImg">
+			</br></br></br>
+	        <h2>来都来了，领个红包吧，数额有惊喜</h2>
+            <p>关闭图片点击网页右上角×，或者刷新网页即可</p>
+        <div class="close-btn" id="closeSmallBlessing">×</div>
+    </div>
+    
+    <!-- 技术支持对话框 -->
+    <div class="support-modal" id="supportModal">
+        <div class="support-content">
+            <div class="close-btn" id="closeSupport">×</div>
+            <h2>技术支持</h2>
+            <p>技术支持©相思互娱，任何需求请联系微信：acawis</p>
+            <img src="wechat.PNG" alt="微信二维码" class="support-image">
+        </div>
+    </div>
+    
+    <script>
+        // 初始化歌曲数据
+        let songs = [];
+        let songWidths = {}; // 存储每首歌的自定义宽度
+        let songOrder = []; // 存储歌曲顺序
+        let songPositions = {}; // 存储歌曲位置
+        
+        // DOM元素
+        const mainContainer = document.getElementById('mainContainer');
+        const songList = document.getElementById('songList');
+        const songListContainer = document.getElementById('songListContainer');
+        const header = document.getElementById('header');
+        const headerText = document.getElementById('headerText');
+        const headerInput = document.getElementById('headerInput');
+        const addBtn = document.getElementById('addBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const addModal = document.getElementById('addModal');
+        const saveModal = document.getElementById('saveModal');
+        const songInput = document.getElementById('songInput');
+        const confirmAdd = document.getElementById('confirmAdd');
+        const cancelAdd = document.getElementById('cancelAdd');
+        const confirmSave = document.getElementById('confirmSave');
+        const cancelSave = document.getElementById('cancelSave');
+        const speedSlider = document.getElementById('speedSlider');
+        const transparentBg = document.getElementById('transparentBg');
+        const colorPicker = document.getElementById('colorPicker');
+        const glowSlider = document.getElementById('glowSlider');
+        const resizeHandle = document.getElementById('resizeHandle');
+        const fontSelect = document.getElementById('fontSelect');
+        const fontSizeSlider = document.getElementById('fontSizeSlider');
+        const hideHeader = document.getElementById('hideHeader');
+        const textColorPicker = document.getElementById('textColorPicker');
+        const uploadPlaylistBtn = document.getElementById('uploadPlaylistBtn');
+        const uploadImageBtn = document.getElementById('uploadImageBtn');
+        const uploadVideoBtn = document.getElementById('uploadVideoBtn');
+        const clearBackgroundBtn = document.getElementById('clearBackgroundBtn');
+        const playlistFile = document.getElementById('playlistFile');
+        const imageFile = document.getElementById('imageFile');
+        const videoFile = document.getElementById('videoFile');
+        const containerBackgroundImage = document.getElementById('containerBackgroundImage');
+        const containerBackgroundVideo = document.getElementById('containerBackgroundVideo');
+        const rearrangeBtn = document.getElementById('rearrangeBtn');
+        const directionRadios = document.querySelectorAll('input[name="direction"]');
+        const opacitySlider = document.getElementById('opacitySlider');
+        const controlsContainer = document.getElementById('controlsContainer');
+        const controlsIndicator = document.getElementById('controlsIndicator');
+        const smallBlessingBtn = document.getElementById('smallBlessingBtn');
+        const smallBlessingContainer = document.getElementById('smallBlessingContainer');
+        const smallBlessingImg = document.getElementById('smallBlessingImg');
+        const closeSmallBlessing = document.getElementById('closeSmallBlessing');
+        const supportBtn = document.getElementById('supportBtn');
+        const supportModal = document.getElementById('supportModal');
+        const closeSupport = document.getElementById('closeSupport');
+        const transparentPage = document.getElementById('transparentPage');
+        
+        // 颜色数组
+        const colors = ['color-1', 'color-2', 'color-3', 'color-4', 'color-5', 'color-6', 'color-7', 'color-8'];
+        
+        // 滚动动画控制
+        let scrollSpeed = 50; // 默认速度
+        let isScrolling = true;
+        let currentFontSize = 16;
+        let scrollDirection = 0; // 0度表示向上
+        let scrollOffset = 0;
+        let lastTimestamp = 0;
+        let animationId = null;
+        let textColor = '#ffffff'; // 默认字体颜色为白色
+        let textOpacity = 100; // 默认字体透明度为100%
+        
+        // 初始化 - 尝试从本地存储加载歌曲
+        function init() {
+            const savedSongs = localStorage.getItem('songList');
+            const savedWidths = localStorage.getItem('songWidths');
+            const savedOrder = localStorage.getItem('songOrder');
+            const savedTitle = localStorage.getItem('songListTitle');
+            const savedPositions = localStorage.getItem('songPositions');
+            const savedTextColor = localStorage.getItem('textColor');
+            const savedHideHeader = localStorage.getItem('hideHeader');
+            const savedBackgroundImage = localStorage.getItem('backgroundImage');
+            const savedBackgroundVideo = localStorage.getItem('backgroundVideo');
+            const savedDirection = localStorage.getItem('scrollDirection');
+            const savedTextOpacity = localStorage.getItem('textOpacity');
+            const savedTransparentPage = localStorage.getItem('transparentPage');
+            
+            if (savedSongs) {
+                songs = JSON.parse(savedSongs);
+            } else {
+                // 如果没有保存的歌曲，加载默认歌曲
+                loadDefaultSongs();
+            }
+            
+            if (savedWidths) {
+                songWidths = JSON.parse(savedWidths);
+            }
+            
+            if (savedOrder) {
+                songOrder = JSON.parse(savedOrder);
+            } else {
+                songOrder = [...Array(songs.length).keys()];
+            }
+            
+            if (savedPositions) {
+                songPositions = JSON.parse(savedPositions);
+            }
+            
+            if (savedTitle) {
+                headerText.textContent = savedTitle;
+                headerInput.value = savedTitle;
+            }
+            
+            if (savedTextColor) {
+                textColor = savedTextColor;
+                updateTextColor();
+            }
+            
+            if (savedHideHeader === 'true') {
+                hideHeader.checked = true;
+                header.classList.add('hidden');
+            }
+            
+            if (savedBackgroundImage) {
+                containerBackgroundImage.src = savedBackgroundImage;
+                containerBackgroundImage.style.display = 'block';
+            }
+            
+            if (savedBackgroundVideo) {
+                containerBackgroundVideo.src = savedBackgroundVideo;
+                containerBackgroundVideo.style.display = 'block';
+                containerBackgroundVideo.play();
+            }
+            
+            if (savedDirection) {
+                scrollDirection = parseInt(savedDirection);
+                // 设置对应的单选按钮
+                document.querySelector(`input[name="direction"][value="${savedDirection}"]`).checked = true;
+            }
+            
+            if (savedTextOpacity) {
+                textOpacity = parseInt(savedTextOpacity);
+                opacitySlider.value = textOpacity;
+                updateTextOpacity();
+            }
+            
+            if (savedTransparentPage === 'true') {
+                transparentPage.checked = true;
+                document.body.classList.add('transparent-page');
+            }
+            
+            renderSongs();
+            updateScrollControl();
+            
+            // 设置事件监听
+            setupEventListeners();
+            
+            // 开始动画循环
+            animationId = requestAnimationFrame(scrollAnimationLoop);
+        }
+        
+        // 设置事件监听
+        function setupEventListeners() {
+            // 控制面板显示/隐藏
+            controlsContainer.addEventListener('mouseenter', function() {
+                this.style.opacity = 1;
+            });
+            
+            controlsContainer.addEventListener('mouseleave', function() {
+                this.style.opacity = 0;
+            });
+            
+            // 控制面板指示器点击显示/隐藏
+            controlsIndicator.addEventListener('click', function() {
+                if (controlsContainer.style.opacity === '1') {
+                    controlsContainer.style.opacity = 0;
+                } else {
+                    controlsContainer.style.opacity = 1;
+                }
+            });
+            
+            // 速度控制 - 取消条件限制，始终可以调整
+            speedSlider.addEventListener('input', function() {
+                scrollSpeed = parseInt(this.value);
+                updateScrollControl();
+            });
+            
+            // 透明背景切换
+            transparentBg.addEventListener('change', function() {
+                document.body.classList.toggle('transparent-bg', this.checked);
+            });
+            
+            // 网页背景透明切换
+            transparentPage.addEventListener('change', function() {
+                document.body.classList.toggle('transparent-page', this.checked);
+                localStorage.setItem('transparentPage', this.checked);
+            });
+            
+            // 发光颜色选择
+            colorPicker.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    colorPicker.querySelector('.active').classList.remove('active');
+                    this.classList.add('active');
+                    updateGlowEffect();
+                });
+            });
+            
+            // 字体颜色选择
+            textColorPicker.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    textColorPicker.querySelector('.active').classList.remove('active');
+                    this.classList.add('active');
+                    textColor = this.dataset.color;
+                    updateTextColor();
+                    localStorage.setItem('textColor', textColor);
+                });
+            });
+            
+            // 字体透明度控制
+            opacitySlider.addEventListener('input', function() {
+                textOpacity = parseInt(this.value);
+                updateTextOpacity();
+                localStorage.setItem('textOpacity', textOpacity);
+            });
+            
+            // 发光强度控制
+            glowSlider.addEventListener('input', updateGlowEffect);
+            
+            // 字体选择
+            fontSelect.addEventListener('change', function() {
+                updateSongStyles();
+            });
+            
+            // 字体大小控制
+            fontSizeSlider.addEventListener('input', function() {
+                currentFontSize = parseInt(this.value);
+                updateSongStyles();
+            });
+            
+            // 滚动方向控制
+            directionRadios.forEach(radio => {
+                radio.addEventListener('change', function() {
+                    if (this.checked) {
+                        scrollDirection = parseInt(this.value);
+                        localStorage.setItem('scrollDirection', scrollDirection);
+                        // 改变方向时不需要自动重排，让用户决定是否重排
+                    }
+                });
+            });
+            
+            // 隐藏标题控制
+            hideHeader.addEventListener('change', function() {
+                if (this.checked) {
+                    header.classList.add('hidden');
+                } else {
+                    header.classList.remove('hidden');
+                }
+                localStorage.setItem('hideHeader', this.checked);
+            });
+            
+            // 标题编辑
+            header.addEventListener('dblclick', function() {
+                headerText.style.display = 'none';
+                headerInput.style.display = 'block';
+                headerInput.focus();
+                headerInput.select();
+            });
+            
+            headerInput.addEventListener('blur', function() {
+                headerText.style.display = 'block';
+                headerInput.style.display = 'none';
+                headerText.textContent = headerInput.value;
+                localStorage.setItem('songListTitle', headerInput.value);
+            });
+            
+            headerInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    this.blur();
+                }
+            });
+            
+            // 添加歌曲按钮
+            addBtn.addEventListener('click', () => {
+                addModal.style.display = 'flex';
+                songInput.focus();
+            });
+            
+            // 保存歌曲按钮
+            saveBtn.addEventListener('click', saveSongs);
+            
+            // 确认添加歌曲
+            confirmAdd.addEventListener('click', addSong);
+            
+            // 取消添加歌曲
+            cancelAdd.addEventListener('click', () => {
+                addModal.style.display = 'none';
+                songInput.value = '';
+            });
+            
+            // 确认保存
+            confirmSave.addEventListener('click', () => {
+                localStorage.setItem('songList', JSON.stringify(songs));
+                localStorage.setItem('songListFileExists', 'true');
+                simulateFileDownload();
+                saveModal.style.display = 'none';
+            });
+            
+            // 取消保存
+            cancelSave.addEventListener('click', () => {
+                saveModal.style.display = 'none';
+            });
+            
+            // 上传歌单按钮
+            uploadPlaylistBtn.addEventListener('click', () => {
+                playlistFile.click();
+            });
+            
+            // 上传背景图片按钮
+            uploadImageBtn.addEventListener('click', () => {
+                imageFile.click();
+            });
+            
+            // 上传背景视频按钮
+            uploadVideoBtn.addEventListener('click', () => {
+                videoFile.click();
+            });
+            
+            // 清除背景按钮
+            clearBackgroundBtn.addEventListener('click', () => {
+                containerBackgroundImage.style.display = 'none';
+                containerBackgroundVideo.style.display = 'none';
+                localStorage.removeItem('backgroundImage');
+                localStorage.removeItem('backgroundVideo');
+            });
+            
+            // 重整按钮 - 修改为按字数排序
+            rearrangeBtn.addEventListener('click', rearrangeSongsByLength);
+            
+            // 小确幸按钮
+            smallBlessingBtn.addEventListener('click', () => {
+                smallBlessingContainer.style.display = 'block';
+                smallBlessingImg.style.display = 'block';
+            });
+            
+            // 关闭小确幸图片
+            closeSmallBlessing.addEventListener('click', () => {
+                smallBlessingContainer.style.display = 'none';
+                smallBlessingImg.style.display = 'none';
+            });
+            
+            // 技术支持按钮
+            supportBtn.addEventListener('click', () => {
+                supportModal.style.display = 'flex';
+            });
+            
+            // 关闭技术支持对话框
+            closeSupport.addEventListener('click', () => {
+                supportModal.style.display = 'none';
+            });
+            
+            // 处理文件选择
+            playlistFile.addEventListener('change', handlePlaylistFile);
+            imageFile.addEventListener('change', handleImageFile);
+            videoFile.addEventListener('change', handleVideoFile);
+            
+            // 点击模态框外部关闭
+            window.addEventListener('click', (e) => {
+                if (e.target === addModal) {
+                    addModal.style.display = 'none';
+                }
+                if (e.target === saveModal) {
+                    saveModal.style.display = 'none';
+                }
+                if (e.target === supportModal) {
+                    supportModal.style.display = 'none';
+                }
+                if (e.target === smallBlessingContainer) {
+                    smallBlessingContainer.style.display = 'none';
+                    smallBlessingImg.style.display = 'none';
+                }
+            });
+            
+            // 窗口大小调整
+            setupResizeHandle();
+        }
+        
+        // 设置窗口调整大小功能
+        function setupResizeHandle() {
+            let isResizing = false;
+            
+            resizeHandle.addEventListener('mousedown', function(e) {
+                isResizing = true;
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', function(e) {
+                if (!isResizing) return;
+                
+                const containerRect = mainContainer.getBoundingClientRect();
+                const newWidth = e.clientX - containerRect.left;
+                const newHeight = e.clientY - containerRect.top;
+                
+                if (newWidth > 400) {
+                    mainContainer.style.width = newWidth + 'px';
+                }
+                
+                if (newHeight > 400) {
+                    mainContainer.style.height = newHeight + 'px';
+                }
+                
+                // 调整大小后重新排列歌曲
+                rearrangeSongsByLength();
+                updateScrollControl();
+            });
+            
+            document.addEventListener('mouseup', function() {
+                isResizing = false;
+            });
+        }
+        
+        // 加载默认歌曲
+        function loadDefaultSongs() {
+            const defaultSongs = [
+                "晴天 - 周杰伦",
+                "七里香 - 周杰伦",
+                "夜曲 - 周杰伦",
+                "青花瓷 - 周杰伦",
+                "简单爱 - 周杰伦",
+                "告白气球 - 周杰伦",
+                "稻香 - 周杰伦",
+                "以父之名 - 周杰伦",
+                "双截棍 - 周杰伦",
+                "听妈妈的话 - 周杰伦"
+            ];
+            
+            songs = defaultSongs;
+            songOrder = [...Array(songs.length).keys()];
+        }
+        
+        // 处理歌单文件上传
+        function handlePlaylistFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                // 使用空格、句号、逗号、换行作为分隔符
+                const separators = /[\s.,，。\n]+/;
+                const newSongs = content.split(separators).filter(song => song.trim() !== '');
+                
+                songs = newSongs;
+                songOrder = [...Array(songs.length).keys()];
+                songWidths = {};
+                songPositions = {};
+                
+                renderSongs();
+                playlistFile.value = ''; // 清除文件输入
+            };
+            reader.readAsText(file);
+		 
+        }
+        
+        // 处理背景图片上传
+        function handleImageFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                containerBackgroundImage.src = e.target.result;
+                containerBackgroundImage.style.display = 'block';
+                containerBackgroundVideo.style.display = 'none';
+                localStorage.setItem('backgroundImage', e.target.result);
+                imageFile.value = ''; // 清除文件输入
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // 处理背景视频上传
+        function handleVideoFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                containerBackgroundVideo.src = e.target.result;
+                containerBackgroundVideo.style.display = 'block';
+                containerBackgroundImage.style.display = 'none';
+                containerBackgroundVideo.play();
+                localStorage.setItem('backgroundVideo', e.target.result);
+                videoFile.value = ''; // 清除文件输入
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // 按歌曲名字长度重新排列歌曲
+        function rearrangeSongsByLength() {
+            // 创建歌曲索引和长度的数组
+            const songsWithLength = songs.map((song, index) => {
+                return { index, length: song.length, song };
+            });
+            
+            // 按长度由少到多排序
+            songsWithLength.sort((a, b) => a.length - b.length);
+            
+            // 更新歌曲顺序
+            songOrder = songsWithLength.map(item => item.index);
+            
+            // 重新布局歌曲
+            arrangeSongsGrid();
+            
+            // 重新渲染歌曲
+            renderSongs();
+            localStorage.setItem('songOrder', JSON.stringify(songOrder));
+            localStorage.setItem('songPositions', JSON.stringify(songPositions));
+        }
+        
+        // 网格排列歌曲
+        function arrangeSongsGrid() {
+            const containerWidth = songListContainer.clientWidth;
+            const containerHeight = songListContainer.clientHeight;
+            
+            // 清除所有位置信息
+            songPositions = {};
+            
+            // 计算每行可以容纳的歌曲数量
+            const padding = 10;
+            const minSongWidth = 100; // 最小歌曲宽度
+            const maxSongWidth = containerWidth - 40; // 最大歌曲宽度
+            
+            // 计算每行可以放置的歌曲数量
+            let songsPerRow = Math.floor(containerWidth / (minSongWidth + padding));
+            if (songsPerRow < 1) songsPerRow = 1;
+            
+            // 计算每行的起始位置
+            const startX = 20;
+            const startY = 20;
+            const rowHeight = 50; // 每行高度
+            
+            // 按排序后的顺序排列歌曲
+            const orderedSongs = [...songOrder].sort((a, b) => a - b).map(index => songs[index]);
+            
+            orderedSongs.forEach((song, index) => {
+                const row = Math.floor(index / songsPerRow);
+                const col = index % songsPerRow;
+                
+                // 计算位置
+                const x = startX + col * (maxSongWidth / songsPerRow + padding);
+                const y = startY + row * rowHeight;
+                
+                songPositions[song] = { x, y };
+            });
+        }
+        
+        // 渲染歌曲列表
+        function renderSongs() {
+            songList.innerHTML = '';
+            
+            // 按照保存的顺序显示歌曲
+            const orderedSongs = [...songOrder].sort((a, b) => a - b).map(index => songs[index]);
+            
+            orderedSongs.forEach((song, index) => {
+                const originalIndex = songOrder[index];
+                const songItem = document.createElement('div');
+                songItem.className = `song-item glow-text ${colors[originalIndex % colors.length]}`;
+                songItem.textContent = song;
+                songItem.dataset.song = song;
+                songItem.dataset.index = originalIndex;
+                
+                // 应用自定义宽度
+                if (songWidths[song]) {
+                    songItem.style.width = songWidths[song] + 'px';
+                } else {
+                    // 设置初始宽度为文本长度
+                    const textWidth = getTextWidth(song, `${currentFontSize}px ${fontSelect.value}`);
+                    songItem.style.width = Math.min(textWidth + 30, mainContainer.clientWidth - 40) + 'px';
+                }
+                
+                // 应用当前字体大小和字体
+                songItem.style.fontSize = currentFontSize + 'px';
+                songItem.style.fontFamily = fontSelect.value;
+                songItem.style.color = textColor;
+                songItem.style.opacity = textOpacity / 100;
+                
+                // 应用保存的位置
+                if (songPositions[song]) {
+                    songItem.style.position = 'absolute';
+                    songItem.style.left = songPositions[song].x + 'px';
+                    songItem.style.top = songPositions[song].y + 'px';
+                }
+                
+                // 检查是否需要强制换行
+                if (songItem.scrollWidth > songItem.clientWidth) {
+                    songItem.classList.add('force-wrap');
+                }
+                
+                // 添加删除按钮
+                const deleteBtn = document.createElement('div');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.innerHTML = '×';
+                deleteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteSong(song, originalIndex);
+                });
+                
+                // 添加调整大小句柄
+                const resizeHandleSong = document.createElement('div');
+                resizeHandleSong.className = 'resize-handle-song';
+                
+                // 设置歌曲项调整大小功能
+                setupSongResize(songItem, resizeHandleSong, song);
+                
+                // 设置歌曲项拖拽功能
+                setupSongDrag(songItem, song);
+                
+                songItem.appendChild(deleteBtn);
+                songItem.appendChild(resizeHandleSong);
+                
+                // 添加悬停暂停功能
+                songItem.addEventListener('mouseenter', () => {
+                    pauseScrolling();
+                });
+                
+                songItem.addEventListener('mouseleave', () => {
+                    resumeScrolling();
+                });
+                
+                songList.appendChild(songItem);
+            });
+            
+            // 更新发光效果
+            updateGlowEffect();
+            updateScrollControl();
+        }
+        
+        // 设置歌曲项调整大小功能
+        function setupSongResize(songItem, resizeHandle, song) {
+            let isResizing = false;
+            
+            resizeHandle.addEventListener('mousedown', function(e) {
+                isResizing = true;
+                e.stopPropagation();
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', function(e) {
+                if (!isResizing) return;
+                
+                const containerWidth = mainContainer.clientWidth;
+                const newWidth = Math.min(e.clientX - songItem.getBoundingClientRect().left, containerWidth - 40);
+                
+                if (newWidth > 50) {
+                    songItem.style.width = newWidth + 'px';
+                    
+                    // 检查是否需要强制换行
+                    if (songItem.scrollWidth > songItem.clientWidth) {
+                        songItem.classList.add('force-wrap');
+                    } else {
+                        songItem.classList.remove('force-wrap');
+                    }
+                }
+            });
+            
+            document.addEventListener('mouseup', function() {
+                if (isResizing) {
+                    isResizing = false;
+                    // 保存宽度设置
+                    songWidths[song] = parseInt(songItem.style.width);
+                    localStorage.setItem('songWidths', JSON.stringify(songWidths));
+                }
+            });
+        }
+        
+        // 设置歌曲项拖拽功能
+        function setupSongDrag(songItem, song) {
+            let isDragging = false;
+            let dragStartX, dragStartY;
+            let initialX, initialY;
+            
+            songItem.addEventListener('mousedown', function(e) {
+                if (e.target.classList.contains('delete-btn') || 
+                    e.target.classList.contains('resize-handle-song')) {
+                    return;
+                }
+                
+                isDragging = true;
+                songItem.classList.add('dragging');
+                
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                
+                const rect = songItem.getBoundingClientRect();
+                const containerRect = songList.getBoundingClientRect();
+                
+                initialX = rect.left - containerRect.left;
+                initialY = rect.top - containerRect.top;
+                
+                // 设置为绝对定位以便拖动
+                songItem.style.position = 'absolute';
+                songItem.style.left = initialX + 'px';
+                songItem.style.top = initialY + 'px';
+                songItem.style.zIndex = '100';
+                
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                
+                const deltaX = e.clientX - dragStartX;
+                const deltaY = e.clientY - dragStartY;
+                
+                songItem.style.left = (initialX + deltaX) + 'px';
+                songItem.style.top = (initialY + deltaY) + 'px';
+            });
+            
+            document.addEventListener('mouseup', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    songItem.classList.remove('dragging');
+                    songItem.style.zIndex = '';
+                    
+                    // 保存位置
+                    songPositions[song] = {
+                        x: parseInt(songItem.style.left),
+                        y: parseInt(songItem.style.top)
+                    };
+                    
+                    localStorage.setItem('songPositions', JSON.stringify(songPositions));
+                }
+            });
+        }
+        
+        // 计算文本宽度
+        function getTextWidth(text, font) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            context.font = font;
+            const metrics = context.measureText(text);
+            return metrics.width;
+        }
+        
+        // 更新歌曲样式
+        function updateSongStyles() {
+            const songItems = document.querySelectorAll('.song-item');
+            songItems.forEach(item => {
+                item.style.fontSize = currentFontSize + 'px';
+                item.style.fontFamily = fontSelect.value;
+                
+                // 更新宽度以适应新字体大小
+                if (!songWidths[item.dataset.song]) {
+                    const textWidth = getTextWidth(item.textContent, `${currentFontSize}px ${fontSelect.value}`);
+                    item.style.width = Math.min(textWidth + 30, mainContainer.clientWidth - 40) + 'px';
+                }
+                
+                // 检查是否需要强制换行
+                if (item.scrollWidth > item.clientWidth) {
+                    item.classList.add('force-wrap');
+                } else {
+                    item.classList.remove('force-wrap');
+                }
+            });
+            
+            updateScrollControl();
+        }
+        
+        // 更新字体颜色
+        function updateTextColor() {
+            const songItems = document.querySelectorAll('.song-item');
+            songItems.forEach(item => {
+                item.style.color = textColor;
+            });
+        }
+        
+        // 更新字体透明度
+        function updateTextOpacity() {
+            const songItems = document.querySelectorAll('.song-item');
+            songItems.forEach(item => {
+                item.style.opacity = textOpacity / 100;
+            });
+        }
+        
+        // 更新滚动控制
+        function updateScrollControl() {
+            // 取消条件限制，始终可以滚动
+            isScrolling = scrollSpeed > 0;
+        }
+        
+        // 滚动动画循环
+        function scrollAnimationLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+            
+            if (isScrolling && scrollSpeed > 0) {
+                // 计算滚动偏移
+                const scrollAmount = (scrollSpeed / 100) * (deltaTime / 16);
+                
+                // 根据方向计算新的偏移
+                const radians = scrollDirection * Math.PI / 180;
+                scrollOffset += scrollAmount;
+                
+                // 应用滚动效果
+                const containerWidth = songListContainer.clientWidth;
+                const containerHeight = songListContainer.clientHeight;
+                const listWidth = songList.scrollWidth;
+                const listHeight = songList.scrollHeight;
+                
+                // 计算最大偏移量
+                const maxOffset = Math.sqrt(Math.pow(listWidth, 2) + Math.pow(listHeight, 2));
+                
+                // 循环滚动
+                if (scrollOffset > maxOffset) {
+                    scrollOffset = 0;
+                }
+                
+                // 计算位置
+                const x = -scrollOffset * Math.sin(radians);
+                const y = -scrollOffset * Math.cos(radians);
+                
+                songList.style.transform = `translate(${x}px, ${y}px)`;
+            }
+            
+            animationId = requestAnimationFrame(scrollAnimationLoop);
+        }
+        
+        // 暂停滚动
+        function pauseScrolling() {
+            isScrolling = false;
+        }
+        
+        // 恢复滚动
+        function resumeScrolling() {
+            if (scrollSpeed > 0) {
+                isScrolling = true;
+            }
+        }
+        
+        // 更新发光效果
+        function updateGlowEffect() {
+            const selectedColor = colorPicker.querySelector('.active').dataset.color;
+            const glowStrength = parseInt(glowSlider.value);
+            
+            const songItems = document.querySelectorAll('.song-item');
+            songItems.forEach(item => {
+                item.style.textShadow = `0 0 ${glowStrength}px ${selectedColor}`;
+            });
+        }
+        
+        // 添加歌曲
+        function addSong() {
+            const songName = songInput.value.trim();
+            if (songName) {
+                songs.push(songName);
+                songOrder.push(songs.length - 1);
+                renderSongs();
+                songInput.value = '';
+                addModal.style.display = 'none';
+                
+                // 保存到本地存储
+                localStorage.setItem('songList', JSON.stringify(songs));
+                localStorage.setItem('songOrder', JSON.stringify(songOrder));
+            }
+        }
+        
+        // 删除歌曲
+        function deleteSong(songToDelete, index) {
+            songs = songs.filter(song => song !== songToDelete);
+            songOrder = songOrder.filter(i => i !== index);
+            
+            // 更新剩余歌曲的索引
+            for (let i = 0; i < songOrder.length; i++) {
+                if (songOrder[i] > index) {
+                    songOrder[i]--;
+                }
+            }
+            
+            delete songWidths[songToDelete];
+            delete songPositions[songToDelete];
+            renderSongs();
+            
+            // 保存到本地存储
+            localStorage.setItem('songList', JSON.stringify(songs));
+            localStorage.setItem('songOrder', JSON.stringify(songOrder));
+            localStorage.setItem('songWidths', JSON.stringify(songWidths));
+            localStorage.setItem('songPositions', JSON.stringify(songPositions));
+        }
+        
+        // 保存歌曲到文件
+        function saveSongs() {
+            // 检查是否已存在（模拟）
+            const fileExists = localStorage.getItem('songListFileExists');
+            
+            if (fileExists) {
+                // 如果文件已存在，显示确认对话框
+                saveModal.style.display = 'flex';
+            } else {
+                // 保存到本地存储并标记文件存在
+                localStorage.setItem('songList', JSON.stringify(songs));
+                localStorage.setItem('songListFileExists', 'true');
+                
+                // 模拟下载文件
+                simulateFileDownload();
+            }
+        }
+        
+        // 模拟文件下载
+        function simulateFileDownload() {
+            const content = songs.join('\n');
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '点歌单.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert('歌单已保存为 点歌单.txt');
+        }
+        
+        // 初始化应用
+        init();
+    </script>
+</body>
+</html>
